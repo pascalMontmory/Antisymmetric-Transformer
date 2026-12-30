@@ -1,0 +1,32 @@
+name: JEPA CIFAR-10 benchmark
+on:
+  push:
+    paths:
+      - '.github/workflows/jepa-cifar.yml'
+      - 'jepa/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install numpy==1.26.4 scikit-learn==1.5.2
+      - name: Download verified CIFAR-10
+        run: |
+          curl -fL --retry 3 https://www.cs.toronto.edu/~kriz/cifar-10-python.tar.gz -o cifar.tar.gz
+          echo 'c58f30108f718f92721af3b95e74349a  cifar.tar.gz' | md5sum -c -
+          tar -xzf cifar.tar.gz
+      - name: Train and evaluate six architectures
+        run: python jepa/train.py --data cifar-10-batches-py --steps 1000 --seeds 3 --out jepa/results.csv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jepa-cifar-results
+          path: jepa/results.csv
